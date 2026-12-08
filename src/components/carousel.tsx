@@ -166,9 +166,6 @@ const Carousel = forwardRef<CarouselHandle, CarouselProps>(function Carousel(
             <p className="mt-1 text-xs text-neutral-400 [@media(pointer:coarse)]:hidden">
               or scroll sideways, or use the ← → keys
             </p>
-            <p className="mt-1 hidden text-xs text-neutral-400 [@media(pointer:coarse)]:block">
-              or swipe left
-            </p>
           </div>
 
           {artist.photos.map((image, i) => {

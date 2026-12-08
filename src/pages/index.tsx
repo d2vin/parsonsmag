@@ -1,6 +1,6 @@
 import { type NextPage } from "next";
 import Head from "next/head";
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import Carousel, { type CarouselHandle } from "~/components/carousel";
 import Navbar from "~/components/navbar";
@@ -12,11 +12,12 @@ const Home: NextPage = () => {
   const carousels = useRef<(CarouselHandle | null)[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const activeRef = useRef(0);
+  const [headerHeight, setHeaderHeight] = useState<number>();
 
   const scrollToSection = useCallback((index: number, smooth = true) => {
     const main = mainRef.current;
     const clamped = Math.max(0, Math.min(artists.length - 1, index));
-    const section = main?.children[clamped];
+    const section = main?.querySelectorAll(":scope > section")[clamped];
     if (!main || !(section instanceof HTMLElement)) return;
     main.scrollTo({
       top: section.offsetTop,
@@ -123,19 +124,25 @@ const Home: NextPage = () => {
         />
       </Head>
 
-      {/* The header sits above the scrolling area rather than over it, so
-          photos never slide underneath it or show through. */}
-      <div className="app-height flex flex-col overflow-hidden bg-white dark:bg-neutral-900">
-        <Navbar
-          artists={artists}
-          activeIndex={activeIndex}
-          onSelect={(index) => scrollToSection(index)}
-        />
-
+      <div className="app-height overflow-hidden bg-white dark:bg-neutral-900">
         <main
           ref={mainRef}
-          className="no-scrollbar relative min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-y-contain"
+          className="no-scrollbar relative h-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain"
+          style={
+            {
+              "--header-h": headerHeight ? `${headerHeight}px` : undefined,
+            } as React.CSSProperties
+          }
         >
+          {/* The frosted header floats over the photos as they scroll. Each
+              section starts below it, so at rest nothing sits underneath. */}
+          <Navbar
+            artists={artists}
+            activeIndex={activeIndex}
+            onSelect={(index) => scrollToSection(index)}
+            onHeightChange={setHeaderHeight}
+          />
+
           {artists.map((artist, i) => {
             const isLast = i === artists.length - 1;
             const nextArtist = artists[i + 1];
@@ -144,7 +151,7 @@ const Home: NextPage = () => {
                 key={artist.slug}
                 id={artist.slug}
                 aria-label={artist.name}
-                className="flex h-full snap-start snap-always flex-col items-center px-4 pb-4 pt-5 sm:pb-8 sm:pt-8"
+                className="below-header flex h-full snap-start snap-always flex-col items-center px-4 pb-4 sm:pb-8"
               >
                 <Carousel
                   ref={(handle) => {
