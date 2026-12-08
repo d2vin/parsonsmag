@@ -1,23 +1,26 @@
 import { type AppType } from "next/app";
-import { type Session } from "next-auth";
-import { SessionProvider } from "next-auth/react";
 import { ThemeProvider } from "next-themes";
 
-import { api } from "~/utils/api";
+import { usePreventSwipeNavigation } from "~/hooks/usePreventSwipeNavigation";
 
 import "~/styles/globals.css";
 
-const MyApp: AppType<{ session: Session | null }> = ({
-  Component,
-  pageProps: { session, ...pageProps },
-}) => {
+// The site doesn't use sign-in or the tRPC API yet, so their providers
+// (SessionProvider, api.withTRPC) are left out: SessionProvider alone made an
+// extra /api/auth/session request on every page load. Wrap the app in them
+// again if those features get used.
+const MyApp: AppType = ({ Component, pageProps }) => {
+  usePreventSwipeNavigation();
+
   return (
-    <ThemeProvider enableSystem={false} attribute="class">
-      <SessionProvider session={session}>
-        <Component {...pageProps} />
-      </SessionProvider>
+    <ThemeProvider
+      enableSystem={false}
+      attribute="class"
+      disableTransitionOnChange
+    >
+      <Component {...pageProps} />
     </ThemeProvider>
   );
 };
 
-export default api.withTRPC(MyApp);
+export default MyApp;

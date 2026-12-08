@@ -1,76 +1,169 @@
 import { type NextPage } from "next";
-import Carousel from "~/components/carousel";
 import Head from "next/head";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import Carousel, { type CarouselHandle } from "~/components/carousel";
 import Navbar from "~/components/navbar";
-import Layout from "~/components/layout";
+import { artists } from "~/data/artists";
+import { scrollBehavior } from "~/utils/motion";
 
 const Home: NextPage = () => {
-  const nicoDaniels = [
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/0.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/1.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/2.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/3.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/4.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/5.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/6.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/7.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/8.jpg",
-  ];
+  const mainRef = useRef<HTMLElement>(null);
+  const carousels = useRef<(CarouselHandle | null)[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const activeRef = useRef(0);
 
-  const zachCooke = [
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/Untitled-3.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/Untitled-2.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/Untitled-4.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/untitled-105.jpg",
-  ];
+  const scrollToSection = useCallback((index: number, smooth = true) => {
+    const main = mainRef.current;
+    const clamped = Math.max(0, Math.min(artists.length - 1, index));
+    const section = main?.children[clamped];
+    if (!main || !(section instanceof HTMLElement)) return;
+    main.scrollTo({
+      top: section.offsetTop,
+      behavior: smooth ? scrollBehavior() : "auto",
+    });
+  }, []);
 
-  const kimaniWorghs = [
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/1+(1).jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/2+(1).jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/3+(1).jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/4+(1).jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/5+(1).jpg",
-  ];
+  // Each artist fills the screen, so the one showing is scroll position ÷ height.
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const index = Math.round(main.scrollTop / main.clientHeight);
+        activeRef.current = index;
+        setActiveIndex(index);
+      });
+    };
+    // The browser may already have jumped to a /#artist link before this ran.
+    onScroll();
+    main.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      main.removeEventListener("scroll", onScroll);
+    };
+  }, []);
 
-  const pixelMouth = [
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/IMG_3024.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/IMG_3026.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/IMG_3035.jpg",
-    "https://parsonsb741d8855a96471f846f18b00684243d170441-dev.s3.us-east-2.amazonaws.com/public/IMG_3037.jpg",
-  ];
+  // Links like /#nico-daniels open on that artist.
+  useEffect(() => {
+    const jumpToHash = () => {
+      const index = artists.findIndex(
+        (a) => a.slug === window.location.hash.slice(1)
+      );
+      if (index >= 0) scrollToSection(index, false);
+    };
+    jumpToHash();
+    window.addEventListener("hashchange", jumpToHash);
+    return () => window.removeEventListener("hashchange", jumpToHash);
+  }, [scrollToSection]);
+
+  // ← → flip through the current artist's photos; ↑ ↓ (and Page Up/Down,
+  // Space, Home, End) move between artists.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      ) {
+        return;
+      }
+      const target = event.target as HTMLElement;
+      if (target.closest("input, textarea, select, [contenteditable='true']")) {
+        return;
+      }
+      const onControl = Boolean(target.closest("button, a"));
+      const active = activeRef.current;
+
+      switch (event.key) {
+        case "ArrowRight":
+          carousels.current[active]?.next();
+          break;
+        case "ArrowLeft":
+          carousels.current[active]?.prev();
+          break;
+        case "ArrowDown":
+        case "PageDown":
+          scrollToSection(active + 1);
+          break;
+        case "ArrowUp":
+        case "PageUp":
+          scrollToSection(active - 1);
+          break;
+        case " ":
+          if (onControl) return; // Space presses buttons and links
+          scrollToSection(active + (event.shiftKey ? -1 : 1));
+          break;
+        case "Home":
+          scrollToSection(0);
+          break;
+        case "End":
+          scrollToSection(artists.length - 1);
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [scrollToSection]);
 
   return (
     <>
       <Head>
         <title>PARSONS MAGAZINE</title>
-        <meta name="description" content="Generated by create-t3-app" />
-        <link rel="icon" href="/favicon.ico" />
+        <meta
+          name="description"
+          content="Parsons Magazine: photography by Zach Cooke, Nico Daniels, Kimani Worghs and PixelMouth."
+        />
       </Head>
-      <div className="grid grid-cols-1">
-        <div className="xs:mx-auto no-scrollbar z-0 col-span-2 mx-4 h-screen snap-y snap-mandatory overflow-scroll dark:bg-neutral-900 bg-white">
-          <Navbar />
-          <div className="sticky top-0 z-10 h-[48px] w-full dark:bg-neutral-900 bg-white" />
-          <section className="snap-center">
-            <div className="mx-auto my-24 max-w-md">
-              <Carousel images={zachCooke} name={"Zach Cooke"} />
-            </div>
-          </section>
-          <section className="snap-center">
-            <div className="mx-auto my-28 max-w-md">
-              <Carousel images={nicoDaniels} name={"Nico Daniels"} />
-            </div>
-          </section>
-          <section className="snap-center">
-            <div className="mx-auto my-28 max-w-md">
-              <Carousel images={kimaniWorghs} name={"Kimani Worghs"} />
-            </div>
-          </section>
-          <section className="snap-center">
-            <div className="mx-auto my-28 max-w-md">
-              <Carousel images={pixelMouth} name={"PixelMouth"} />
-            </div>
-          </section>
-        </div>
+
+      {/* The header sits above the scrolling area rather than over it, so
+          photos never slide underneath it or show through. */}
+      <div className="app-height flex flex-col overflow-hidden bg-white dark:bg-neutral-900">
+        <Navbar
+          artists={artists}
+          activeIndex={activeIndex}
+          onSelect={(index) => scrollToSection(index)}
+        />
+
+        <main
+          ref={mainRef}
+          className="no-scrollbar relative min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-y-contain"
+        >
+          {artists.map((artist, i) => {
+            const isLast = i === artists.length - 1;
+            const nextArtist = artists[i + 1];
+            return (
+              <section
+                key={artist.slug}
+                id={artist.slug}
+                aria-label={artist.name}
+                className="flex h-full snap-start snap-always flex-col items-center px-4 pb-4 pt-5 sm:pb-8 sm:pt-8"
+              >
+                <Carousel
+                  ref={(handle) => {
+                    carousels.current[i] = handle;
+                  }}
+                  artist={artist}
+                  isNear={Math.abs(i - activeIndex) <= 1}
+                  onFinish={() => scrollToSection(isLast ? 0 : i + 1)}
+                  finishLabel={
+                    nextArtist
+                      ? `Next: ${nextArtist.name}`
+                      : "Back to the start"
+                  }
+                  finishDirection={isLast ? "up" : "down"}
+                />
+              </section>
+            );
+          })}
+        </main>
       </div>
     </>
   );

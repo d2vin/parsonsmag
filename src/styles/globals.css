@@ -2,118 +2,168 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer utilities {
-  @variants responsive {
-    /* Hide scrollbar for Chrome, Safari and Opera */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
+@layer base {
+  html,
+  body {
+    /* Stop sideways trackpad swipes from going back/forward in history
+       (see usePreventSwipeNavigation for Safari) and stop the whole page from
+       rubber-banding. */
+    overscroll-behavior: none;
+  }
 
-    /* Hide scrollbar for IE, Edge and Firefox */
-    .no-scrollbar {
-      -ms-overflow-style: none; /* IE and Edge */
-      scrollbar-width: none; /* Firefox */
-    }
+  body {
+    @apply bg-white text-black antialiased dark:bg-neutral-900 dark:text-white;
   }
 }
 
-.frame {
-  /* margin-left:45%;
-  margin-top:20%; */
-  cursor: pointer;
+@layer utilities {
+  /* Hide scrollbar for Chrome, Safari and Opera */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Hide scrollbar for IE, Edge and Firefox */
+  .no-scrollbar {
+    -ms-overflow-style: none; /* IE and Edge */
+    scrollbar-width: none; /* Firefox */
+  }
+
+  /* Full screen height that accounts for mobile browser toolbars. */
+  .app-height {
+    height: 100vh;
+    height: 100dvh;
+  }
 }
 
-.div .div {
-  transform-origin: 0% 50%;
+/* ------------------------------------------------------------------------ */
+/* Carousel                                                                  */
+/* ------------------------------------------------------------------------ */
+
+/* The frame takes the shape of the artist's photos and grows as large as the
+   space allows, so photos are never letterboxed inside an oversized box. */
+.carousel-stage {
+  container-type: size;
+  --controls-h: 3.25rem;
+}
+
+.carousel-frame {
+  width: 100%;
+  height: calc(100% - var(--controls-h));
+}
+
+.carousel-controls {
+  width: 100%;
+  height: var(--controls-h);
+}
+
+@supports (width: 1cqw) {
+  .carousel-frame,
+  .carousel-controls {
+    width: min(100cqw, (100cqh - var(--controls-h)) * var(--ratio));
+  }
+
+  .carousel-frame {
+    height: min(100cqh - var(--controls-h), 100cqw / var(--ratio));
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Book                                                                      */
+/* ------------------------------------------------------------------------ */
+
+.book-stage {
+  --page-w: min(45vw, 340px, calc((100vh - 18rem) * 0.75));
+  --page-h: calc(var(--page-w) / 0.75);
+  --closed-scale: 1.2;
+  --ease: cubic-bezier(0.25, 0.8, 0.25, 1);
+  height: var(--page-h);
+  perspective: 2200px;
+  perspective-origin: 50% 40%;
+  /* Let sideways touch swipes reach our handler instead of the browser. */
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@supports (height: 100dvh) {
+  .book-stage {
+    --page-w: min(45vw, 340px, calc((100dvh - 18rem) * 0.75));
+  }
+}
+
+@media (min-width: 640px) {
+  .book-stage {
+    --closed-scale: 0.94;
+  }
+}
+
+.book {
+  position: relative;
+  width: var(--page-w);
+  height: var(--page-h);
+  margin: 0 auto;
+  transform-style: preserve-3d;
+  transition: transform 0.8s var(--ease);
+}
+
+.book-leaf {
   position: absolute;
-  width: 200px;
-  height: 250px;
-}
-
-.cover {
-  background: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
-    url("/bg.png");
-  background-size: 0, cover;
-  /* font-family: 'Helvetica', sans-serif;
-  text-align:right;
-  font-size:1.4em;
-  letter-spacing:10px; */
-}
-
-.page {
-  background: white;
-}
-
-.front {
+  inset: 0;
+  transform-origin: left center;
   transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-45deg);
+  transition: transform 0.8s var(--ease);
 }
 
-.one {
-  opacity: 0.5;
-  transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-40deg);
+.book-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+  color: #111;
+  /* Text on the pages scales with the page. */
+  font-size: calc(var(--page-w) * 0.045);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
-.two {
-  opacity: 0.4;
-  transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-35deg);
+.book-face--front {
+  border-radius: 0 3px 3px 0;
 }
 
-.three {
-  opacity: 0.3;
-  transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-30deg);
+.book-face--back {
+  border-radius: 3px 0 0 3px;
+  transform: rotateY(180deg);
 }
 
-.four {
-  opacity: 0.5;
-  transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-25deg);
+/* Shading along the spine so pages read as paper, not flat cards. */
+.book-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-.back {
-  opacity: 0.5;
-  transform-origin: 50% 50%;
-  transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-180deg);
+.book-face--front::after {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.22),
+    rgba(0, 0, 0, 0.06) 5%,
+    transparent 14%
+  );
 }
 
-/* Animation */
-
-.frame:hover .front {
-  transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-80deg);
+.book-face--back::after {
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.22),
+    rgba(0, 0, 0, 0.06) 5%,
+    transparent 14%
+  );
 }
 
-.frame:hover .one {
-  transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-70deg);
-}
-
-.frame:hover .two {
-  transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-60deg);
-}
-
-.frame:hover .three {
-  transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-50deg);
-}
-
-.frame:hover .four {
-  transform-style: preserve-3d;
-  transition: 0.5s ease all;
-  transform: perspective(1000px) rotateY(-40deg);
+@media (prefers-reduced-motion: reduce) {
+  .book,
+  .book-leaf {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
 }
