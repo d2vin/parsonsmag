@@ -1,30 +1,132 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 
-const Navbar = () => {
-  const { theme, setTheme } = useTheme();
+import { type Artist } from "~/data/artists";
+
+type NavbarProps = {
+  artists: Artist[];
+  activeIndex: number;
+  onSelect: (index: number) => void;
+};
+
+/** Small label that appears under a dot on hover or keyboard focus. */
+const Tip = ({ children }: { children: React.ReactNode }) => (
+  <span className="pointer-events-none absolute right-0 top-full z-20 mt-1.5 whitespace-nowrap rounded bg-black px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 dark:bg-white dark:text-black">
+    {children}
+  </span>
+);
+
+const dotWrapper =
+  "group relative grid h-7 w-7 place-items-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white";
+const dot =
+  "block h-4 w-4 rounded-full ring-1 ring-inset ring-black/10 transition-transform group-hover:scale-125 group-active:scale-95";
+
+const Navbar = ({ artists, activeIndex, onSelect }: NavbarProps) => {
+  const { resolvedTheme, setTheme } = useTheme();
+  // The theme is only known in the browser; wait for it so the server and
+  // client render the same label.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const isDark = mounted && resolvedTheme === "dark";
+  const themeLabel = !mounted
+    ? "Toggle dark mode"
+    : isDark
+    ? "Light mode"
+    : "Dark mode";
+
+  // Keep the current artist's tab in view when the tab row scrolls (phones).
+  const tabsRef = useRef<HTMLElement>(null);
+  const tabRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  useEffect(() => {
+    const row = tabsRef.current;
+    const tab = tabRefs.current[activeIndex];
+    if (!row || !tab) return;
+    const left = tab.offsetLeft - 8;
+    const right = tab.offsetLeft + tab.offsetWidth + 8;
+    if (left < row.scrollLeft) {
+      row.scrollTo({ left, behavior: "smooth" });
+    } else if (right > row.scrollLeft + row.clientWidth) {
+      row.scrollTo({ left: right - row.clientWidth, behavior: "smooth" });
+    }
+  }, [activeIndex]);
+
   return (
-    <div className="sticky top-0 z-50 flex w-full justify-center">
-      <div className="mt-10 w-full max-w-md items-center rounded-b-lg border-2 border-transparent p-2 text-white shadow-md backdrop-blur-sm">
-        <h1 className="flex justify-end space-x-4 rounded-lg px-2 pt-2 text-right font-bold text-black hover:cursor-pointer">
-          <span className="dark:text-white">PARSONS MAGAZINE</span>
+    <header className="relative z-10 shrink-0 px-4 pt-4 sm:pt-6 lg:pt-10">
+      <div className="mx-auto w-full max-w-md rounded-lg bg-white px-3 pb-2 pt-3 shadow-md ring-1 ring-black/5 dark:bg-neutral-900 dark:shadow-black/50 dark:ring-white/10 sm:px-4 lg:max-w-2xl xl:max-w-3xl">
+        <h1 className="text-right text-base font-bold leading-none sm:text-lg">
+          <button
+            type="button"
+            onClick={() => onSelect(0)}
+            className="rounded px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white"
+          >
+            PARSONS MAGAZINE
+          </button>
         </h1>
-        <div className="flex items-center justify-end pt-2">
-          <div className="mr-2 flex space-x-2 text-black">
+
+        <div className="mt-2 flex items-center gap-2">
+          <nav
+            ref={tabsRef}
+            aria-label="Artists"
+            className="no-scrollbar relative -ml-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto overscroll-x-contain py-1 pl-3 pr-4 [mask-image:linear-gradient(to_right,transparent,#000_12px,#000_calc(100%-16px),transparent)] sm:-ml-4 sm:pl-4"
+          >
+            {artists.map((artist, i) => {
+              const active = i === activeIndex;
+              return (
+                <a
+                  key={artist.slug}
+                  ref={(el) => {
+                    tabRefs.current[i] = el;
+                  }}
+                  href={`#${artist.slug}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onSelect(i);
+                  }}
+                  aria-current={active ? "true" : undefined}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white sm:text-xs ${
+                    active
+                      ? "bg-black text-white dark:bg-white dark:text-black"
+                      : "text-neutral-500 hover:bg-neutral-100 hover:text-black dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"
+                  }`}
+                >
+                  {artist.name}
+                </a>
+              );
+            })}
+          </nav>
+
+          <div className="flex shrink-0 items-center">
             <button
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className={`h-4 w-4 rounded-full bg-green-500`}
-            ></button>
+              type="button"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+              aria-label={themeLabel}
+              className={dotWrapper}
+            >
+              <span className={`${dot} bg-green-500`} />
+              <Tip>{themeLabel}</Tip>
+            </button>
             <Link
               href="/book"
-              className={`h-4 w-4 rounded-full bg-yellow-500`}
-            ></Link>
-            <div className={`h-4 w-4 rounded-full bg-red-500`}></div>
+              aria-label="Open the book"
+              className={dotWrapper}
+            >
+              <span className={`${dot} bg-yellow-500`} />
+              <Tip>Open the book</Tip>
+            </Link>
+            <button
+              type="button"
+              onClick={() => onSelect(0)}
+              aria-label="Back to the first artist"
+              className={dotWrapper}
+            >
+              <span className={`${dot} bg-red-500`} />
+              <Tip>Back to top</Tip>
+            </button>
           </div>
         </div>
       </div>
-    </div>
+    </header>
   );
 };
 
